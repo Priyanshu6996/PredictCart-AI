@@ -19,8 +19,10 @@ def search(catalogue: list[dict[str, object]], filters: Filters) -> list[dict[st
     def match(row: dict[str, object]) -> bool:
         for field in ("category", "colour", "size", "brand"):
             wanted, value = getattr(filters, field), row.get(field)
-            if wanted is not None and normalise(value) != normalise(wanted):
-                return False
+            if wanted is not None:
+                choices = wanted if isinstance(wanted, tuple) else (wanted,)
+                if normalise(value) not in {normalise(choice) for choice in choices}:
+                    return False
         if filters.max_price is not None:
             try:
                 if float(str(row.get("price")).replace(",", "")) > filters.max_price:

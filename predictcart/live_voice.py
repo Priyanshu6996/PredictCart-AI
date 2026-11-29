@@ -80,14 +80,22 @@ export default function(component) {
     const recognition = new SpeechRecognition();
     recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.maxAlternatives = 1;
+    recognition.maxAlternatives = 5;
     store.recognition = recognition;
 
     recognition.onresult = (event) => {
       let newFinal = '';
       let newInterim = '';
       for (let i = event.resultIndex; i < event.results.length; i += 1) {
-        const phrase = event.results[i][0].transcript.trim();
+        const alternatives = Array.from(event.results[i]);
+        const hints = (data.hints || []).map((hint) => hint.toLowerCase());
+        const score = (alternative) => {
+          const words = alternative.transcript.toLowerCase();
+          const domainHits = hints.reduce((count, hint) => count + (words.includes(hint) ? 1 : 0), 0);
+          return domainHits * 2 + (alternative.confidence || 0);
+        };
+        const best = alternatives.sort((a, b) => score(b) - score(a))[0];
+        const phrase = best.transcript.trim();
         if (event.results[i].isFinal) newFinal += ` ${phrase}`;
         else newInterim += ` ${phrase}`;
       }
@@ -150,11 +158,11 @@ _live_voice_component = st.components.v2.component(
 )
 
 
-def live_voice_input(language: str = "en-IN"):
+def live_voice_input(language: str = "en-IN", hints: list[str] | None = None):
     """Return continuously updated browser speech-recognition state."""
     return _live_voice_component(
         key="predictcart_live_voice_instance",
-        data={"language": language},
+        data={"language": language, "hints": hints or []},
         default={
             "speech": {
                 "transcript": "",

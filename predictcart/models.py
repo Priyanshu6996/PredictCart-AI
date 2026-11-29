@@ -7,7 +7,7 @@ from typing import Any
 @dataclass(frozen=True)
 class Filters:
     category: str | None = None
-    colour: str | None = None
+    colour: str | tuple[str, ...] | None = None
     size: str | None = None
     brand: str | None = None
     max_price: float | None = None

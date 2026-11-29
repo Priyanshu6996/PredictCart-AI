@@ -33,3 +33,16 @@ def test_ambiguous_request_does_not_guess():
     decision = StreamingIntentAgent(CATALOGUE).run("black shoes")
     assert not decision.verified
     assert decision.product is None
+
+
+def test_colour_alternatives_search_all_requested_colours():
+    agent = StreamingIntentAgent(CATALOGUE)
+    decision = agent.run("black or maybe white shoes size 9 acme under 2000")
+    assert decision.filters.colour == ("black", "white")
+    assert {row["id"] for row in agent.last_results} == {"a", "b"}
+    assert not decision.verified
+
+
+def test_correction_is_not_treated_as_colour_alternative():
+    decision = StreamingIntentAgent(CATALOGUE).run("black shoes no wait white size 9 acme under 2000")
+    assert decision.filters.colour == "white"

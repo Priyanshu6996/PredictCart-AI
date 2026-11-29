@@ -46,11 +46,28 @@ class IntentParser:
     def parse(self, text: str) -> tuple[Filters, int]:
         tokens = re.findall(r"[\w.-]+|₹", normalise(text))
         corrections = [i for i, token in enumerate(tokens) if token in {"no", "instead", "rather", "except"}]
-        # Values are selected from the right, so a correction replaces only its own
-        # field and preserves earlier category/size/budget constraints.
-        colour = next((_COLOURS[t] for t in reversed(tokens) if t in _COLOURS), None)
+        colour = self._colours(tokens, corrections)
         brand = self._brand(tokens)
         return Filters(category=self._category(tokens), colour=colour, size=self._size(tokens), brand=brand, max_price=self._budget(tokens)), len(corrections)
+
+    @staticmethod
+    def _colours(tokens: list[str], corrections: list[int]) -> str | tuple[str, ...] | None:
+        hits = [(index, _COLOURS[token]) for index, token in enumerate(tokens) if token in _COLOURS]
+        if not hits:
+            return None
+
+        # A correction replaces earlier colours; ordinary connectors such as
+        # "or", "and", and "maybe" mean that either colour is acceptable.
+        if corrections:
+            last_correction = corrections[-1]
+            corrected = [value for index, value in hits if index > last_correction]
+            return corrected[-1] if corrected else hits[-1][1]
+
+        values: list[str] = []
+        for _, value in hits:
+            if value not in values:
+                values.append(value)
+        return values[0] if len(values) == 1 else tuple(values)
 
     def _category(self, tokens: list[str]) -> str | None:
         phrase = " ".join(tokens)
