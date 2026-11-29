@@ -46,3 +46,27 @@ def test_colour_alternatives_search_all_requested_colours():
 def test_correction_is_not_treated_as_colour_alternative():
     decision = StreamingIntentAgent(CATALOGUE).run("black shoes no wait white size 9 acme under 2000")
     assert decision.filters.colour == "white"
+
+
+def test_spoken_alternative_sizes_search_both_values():
+    agent = StreamingIntentAgent(CATALOGUE)
+    decision = agent.run("I want new shoes size seven or eight under two thousand")
+    assert decision.filters.size == ("7", "8")
+
+
+def test_generic_shoes_expands_to_catalogue_shoe_categories():
+    catalogue = [
+        {"product_id": "r7", "product_name": "Runner 7", "category": "running shoes", "colour": "blue", "size": "7", "brand": "acme", "price": "4500"},
+        {"product_id": "c8", "product_name": "Casual 8", "category": "casual shoes", "colour": "white", "size": "8", "brand": "acme", "price": "3500"},
+        {"product_id": "s", "product_name": "Shirt", "category": "shirt", "colour": "white", "size": "8", "brand": "acme", "price": "1000"},
+    ]
+    agent = StreamingIntentAgent(catalogue)
+    decision = agent.run("I want new shoes size seven or eight under five thousand")
+    assert decision.filters.category == ("casual shoes", "running shoes")
+    assert {row["id"] for row in agent.last_results} == {"r7", "c8"}
+
+
+def test_spoken_size_correction_replaces_previous_size():
+    agent = StreamingIntentAgent(CATALOGUE)
+    decision = agent.run("shoes size seven sorry eight under two thousand")
+    assert decision.filters.size == "8"

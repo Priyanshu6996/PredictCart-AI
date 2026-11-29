@@ -6,6 +6,7 @@ PredictCart AI is a streaming shopping-intent agent for AgentX Challenge 1. It r
 
 - Extracts category, colour, size, brand and budget from partial text.
 - Supports alternatives such as `black or white` and searches both values.
+- Understands spoken size alternatives such as `size seven or eight`.
 - Understands replacements such as `black - no wait, white` and `not nike`.
 - Runs an inexpensive search only when effective filters change.
 - Uses a reversible preview while typing; a commit requires strong confidence, a unique candidate, and final verification.

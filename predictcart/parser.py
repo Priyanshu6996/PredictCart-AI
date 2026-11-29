@@ -45,10 +45,10 @@ class IntentParser:
 
     def parse(self, text: str) -> tuple[Filters, int]:
         tokens = re.findall(r"[\w.-]+|₹", normalise(text))
-        corrections = [i for i, token in enumerate(tokens) if token in {"no", "instead", "rather", "except"}]
+        corrections = [i for i, token in enumerate(tokens) if token in {"no", "instead", "rather", "except", "sorry", "actually"}]
         colour = self._colours(tokens, corrections)
         brand = self._brand(tokens)
-        return Filters(category=self._category(tokens), colour=colour, size=self._size(tokens), brand=brand, max_price=self._budget(tokens)), len(corrections)
+        return Filters(category=self._category(tokens), colour=colour, size=self._sizes(tokens, corrections), brand=brand, max_price=self._budget(tokens)), len(corrections)
 
     @staticmethod
     def _colours(tokens: list[str], corrections: list[int]) -> str | tuple[str, ...] | None:
@@ -69,13 +69,22 @@ class IntentParser:
                 values.append(value)
         return values[0] if len(values) == 1 else tuple(values)
 
-    def _category(self, tokens: list[str]) -> str | None:
+    def _category(self, tokens: list[str]) -> str | tuple[str, ...] | None:
         phrase = " ".join(tokens)
         exact = [c for c in self.categories if c in phrase]
         if exact:
             return max(exact, key=len)
         aliases = [_CATEGORY_ALIASES[t] for t in tokens if t in _CATEGORY_ALIASES]
-        return aliases[-1] if aliases else None
+        if not aliases:
+            return None
+        alias = aliases[-1]
+        # A generic request such as "shoes" should match catalogue categories
+        # such as "running shoes" and "casual shoes", not a nonexistent exact
+        # category named only "shoes".
+        family = sorted(category for category in self.categories if alias in category.split())
+        if family:
+            return family[0] if len(family) == 1 else tuple(family)
+        return alias
 
     def _brand(self, tokens: list[str]) -> str | None:
         phrase = " ".join(tokens)
@@ -83,9 +92,32 @@ class IntentParser:
         return max(matches, key=lambda brand: phrase.rfind(brand)) if matches else None
 
     @staticmethod
-    def _size(tokens: list[str]) -> str | None:
-        hit = re.search(r"\b(?:size|uk|us)\s*(\d+(?:\.\d+)?)\b", " ".join(tokens))
-        return hit.group(1) if hit else None
+    def _sizes(tokens: list[str], corrections: list[int]) -> str | tuple[str, ...] | None:
+        marker = next((index for index, token in enumerate(tokens) if token in {"size", "uk", "us"}), None)
+        if marker is None:
+            return None
+        boundary = next(
+            (index for index in range(marker + 1, len(tokens)) if tokens[index] in {"under", "below", "within", "budget", "andar", "for"}),
+            len(tokens),
+        )
+        hits: list[tuple[int, str]] = []
+        for index in range(marker + 1, boundary):
+            token = tokens[index]
+            if re.fullmatch(r"\d+(?:\.\d+)?", token):
+                hits.append((index, token.rstrip("0").rstrip(".") if "." in token else token))
+            elif token in _NUMBER_WORDS and 1 <= _NUMBER_WORDS[token] <= 20:
+                hits.append((index, str(_NUMBER_WORDS[token])))
+        if not hits:
+            return None
+        relevant_corrections = [index for index in corrections if marker < index < boundary]
+        if relevant_corrections:
+            corrected = [value for index, value in hits if index > relevant_corrections[-1]]
+            return corrected[-1] if corrected else hits[-1][1]
+        values: list[str] = []
+        for _, value in hits:
+            if value not in values:
+                values.append(value)
+        return values[0] if len(values) == 1 else tuple(values)
 
     @staticmethod
     def _budget(tokens: list[str]) -> float | None:

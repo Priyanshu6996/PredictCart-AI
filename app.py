@@ -52,7 +52,13 @@ if text:
     final = agent.finish()
     matches = search(agent.catalogue, final.filters)
     st.subheader("Final verification")
-    st.json({"verified": final.verified, "committed_early": final.committed, "reason": final.reason, "filters": final.filters.active(), "product": final.product})
+    if len(matches) == 1:
+        search_status = "One matching product found"
+    elif matches:
+        search_status = f"{len(matches)} matching products found; add more details to narrow them down"
+    else:
+        search_status = "No matching products found"
+    st.json({"search_status": search_status, "candidate_count": len(matches), "verified_unique_product": final.verified, "committed_early": final.committed, "filters": final.filters.active(), "product": final.product})
     st.subheader(f"Matching products ({len(matches)})")
     if matches:
         st.dataframe([{key: value for key, value in row.items() if key != "_raw"} for row in matches], use_container_width=True)

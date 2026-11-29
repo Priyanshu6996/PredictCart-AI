@@ -6,9 +6,9 @@ from typing import Any
 
 @dataclass(frozen=True)
 class Filters:
-    category: str | None = None
+    category: str | tuple[str, ...] | None = None
     colour: str | tuple[str, ...] | None = None
-    size: str | None = None
+    size: str | tuple[str, ...] | None = None
     brand: str | None = None
     max_price: float | None = None
 
