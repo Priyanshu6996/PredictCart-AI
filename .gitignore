@@ -1,7 +1,10 @@
 __pycache__/
+.venv/
 .pytest_cache/
 .streamlit/secrets.toml
 data/catalogue.csv
 data/dev.jsonl
 outputs/*.json
 !outputs/.gitkeep
+sources/
+WiFi-24.80.0-Driver64-Win10-Win11.exe
