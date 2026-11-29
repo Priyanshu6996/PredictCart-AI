@@ -32,6 +32,7 @@ _JS = r"""
 export default function(component) {
   const { parentElement, setStateValue, data, key } = component;
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const OnDeviceSpeechRecognition = window.SpeechRecognition;
   const startButton = parentElement.querySelector('#start');
   const stopButton = parentElement.querySelector('#stop');
   const status = parentElement.querySelector('#status');
@@ -44,6 +45,8 @@ export default function(component) {
     committed: '',
     interim: '',
     listening: false,
+    usingLocal: false,
+    statusMessage: '',
     sequence: 0,
   };
   window.__predictCartVoice[key] = store;
@@ -56,6 +59,7 @@ export default function(component) {
       transcript: combinedTranscript(),
       stable_transcript: store.committed.trim(),
       listening: store.listening,
+      using_local: store.usingLocal,
       is_final: isFinal,
       error,
       sequence: store.sequence,
@@ -64,7 +68,9 @@ export default function(component) {
   const render = () => {
     const current = combinedTranscript();
     transcriptBox.textContent = current || 'Your live transcript will appear here.';
-    status.textContent = store.listening ? 'Listening and searching live…' : 'Ready';
+    status.textContent = store.statusMessage || (store.listening
+      ? (store.usingLocal ? 'Listening on this device…' : 'Listening and searching live…')
+      : 'Ready');
     startButton.disabled = store.listening;
     stopButton.disabled = !store.listening;
   };
@@ -106,12 +112,18 @@ export default function(component) {
     };
 
     recognition.onerror = (event) => {
-      const message = event.error === 'not-allowed'
-        ? 'Microphone access was blocked. Allow microphone access and try again.'
-        : `Speech recognition error: ${event.error}`;
+      let message = `Speech recognition error: ${event.error}`;
+      if (event.error === 'not-allowed') {
+        message = 'Microphone access was blocked. Allow microphone access and try again.';
+      } else if (event.error === 'network') {
+        message = 'Chrome could not reach its online speech service. PredictCart will try on-device speech the next time you start.';
+      } else if (event.error === 'service-not-allowed' || event.error === 'language-not-supported') {
+        message = 'On-device speech is unavailable for this language. Try Indian English or type below.';
+      }
       errorBox.textContent = message;
       if (event.error !== 'no-speech') {
         store.listening = false;
+        store.statusMessage = '';
         render();
         publish(true, message);
       }
@@ -122,6 +134,7 @@ export default function(component) {
         try { recognition.start(); } catch (_) { /* already restarting */ }
       } else {
         store.interim = '';
+        store.statusMessage = '';
         render();
         publish(true);
       }
@@ -129,18 +142,82 @@ export default function(component) {
   }
 
   store.recognition.lang = data.language || 'en-IN';
-  startButton.onclick = () => {
-    errorBox.textContent = '';
-    store.committed = '';
-    store.interim = '';
+  const startRecognition = () => {
     store.listening = true;
+    store.statusMessage = '';
     render();
     publish(false);
     try { store.recognition.start(); }
     catch (_) { /* recognition was already starting */ }
   };
+
+  const prepareOnDeviceRecognition = async () => {
+    const requestedLanguage = data.language || 'en-IN';
+    const supportsOnDevice = OnDeviceSpeechRecognition
+      && typeof OnDeviceSpeechRecognition.available === 'function'
+      && typeof OnDeviceSpeechRecognition.install === 'function'
+      && 'processLocally' in store.recognition;
+
+    if (!supportsOnDevice) {
+      store.usingLocal = false;
+      store.recognition.lang = requestedLanguage;
+      startRecognition();
+      return;
+    }
+
+    // en-US is a practical offline fallback when an en-IN language pack is
+    // not offered by the installed Chrome version.
+    const languages = requestedLanguage === 'en-IN'
+      ? ['en-IN', 'en-US']
+      : [requestedLanguage];
+    for (const language of languages) {
+      try {
+        store.statusMessage = `Checking on-device ${language} speech…`;
+        render();
+        let availability = await OnDeviceSpeechRecognition.available({
+          langs: [language],
+          processLocally: true,
+        });
+        if (availability === 'downloadable' || availability === 'downloading') {
+          store.statusMessage = `Downloading the ${language} speech pack…`;
+          render();
+          const installed = await OnDeviceSpeechRecognition.install({
+            langs: [language],
+            processLocally: true,
+          });
+          availability = installed ? 'available' : 'unavailable';
+        }
+        if (availability === 'available') {
+          store.usingLocal = true;
+          store.recognition.processLocally = true;
+          store.recognition.lang = language;
+          startRecognition();
+          return;
+        }
+      } catch (_) { /* try the next local language or online fallback */ }
+    }
+
+    store.usingLocal = false;
+    store.recognition.processLocally = false;
+    store.recognition.lang = requestedLanguage;
+    store.statusMessage = 'On-device speech unavailable; trying online speech…';
+    render();
+    startRecognition();
+  };
+
+  startButton.onclick = async () => {
+    errorBox.textContent = '';
+    store.committed = '';
+    store.interim = '';
+    store.listening = false;
+    store.statusMessage = 'Preparing speech recognition…';
+    render();
+    publish(false);
+    await prepareOnDeviceRecognition();
+  };
   stopButton.onclick = () => {
     store.listening = false;
+    store.statusMessage = '';
     try { store.recognition.stop(); } catch (_) { /* already stopped */ }
     render();
   };
@@ -168,6 +245,7 @@ def live_voice_input(language: str = "en-IN", hints: list[str] | None = None):
                 "transcript": "",
                 "stable_transcript": "",
                 "listening": False,
+                "using_local": False,
                 "is_final": False,
                 "error": "",
                 "sequence": 0,

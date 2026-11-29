@@ -23,7 +23,7 @@ pytest -q
 
 In the demo, upload the official catalogue and press **Start speaking**. Chrome or Edge supplies interim speech-recognition results while you talk. Each updated transcript is immediately reparsed and searched; **Stop** finalizes the utterance. The transcript remains editable, and typed input continues to work when browser speech recognition is unavailable.
 
-The browser can return several possible transcriptions. PredictCart uses known catalogue colours, categories, brands, and sizes to prefer the most relevant phrase. Accuracy still depends on the microphone, background noise, browser speech service, and selected language.
+The browser can return several possible transcriptions. PredictCart uses known catalogue colours, categories, brands, and sizes to prefer the most relevant phrase. On Chrome 139+, it attempts on-device recognition first and downloads a language pack on the first use; older browsers fall back to the online browser service. Accuracy still depends on the microphone, background noise, and selected language.
 
 `data/` is intentionally empty. Put the official `catalogue.csv` and `dev.jsonl` there after downloading the starter kit. Do not commit a competition dataset unless its licence permits it.
 
