@@ -9,7 +9,7 @@ PredictCart AI is a streaming shopping-intent agent for AgentX Challenge 1. It r
 - Runs an inexpensive search only when effective filters change.
 - Uses a reversible preview while typing; a commit requires strong confidence, a unique candidate, and final verification.
 - Supports English number words and a small Hindi-English vocabulary.
-- Accepts a microphone recording in the Streamlit demo and converts it to the same word stream used by typed requests.
+- Accepts continuous browser speech recognition in the Streamlit demo; interim words immediately update the same agent used by typed requests.
 
 ## Quick start
 
@@ -20,7 +20,7 @@ streamlit run app.py
 pytest -q
 ```
 
-In the demo, upload the official catalogue, press the microphone button, speak the complete shopping request, and stop recording. The transcript remains editable before the agent processes it. Voice transcription uses Google Speech Recognition and therefore needs an internet connection; typed input continues to work if transcription is unavailable.
+In the demo, upload the official catalogue and press **Start speaking**. Chrome or Edge supplies interim speech-recognition results while you talk. Each updated transcript is immediately reparsed and searched; **Stop** finalizes the utterance. The transcript remains editable, and typed input continues to work when browser speech recognition is unavailable.
 
 `data/` is intentionally empty. Put the official `catalogue.csv` and `dev.jsonl` there after downloading the starter kit. Do not commit a competition dataset unless its licence permits it.
 

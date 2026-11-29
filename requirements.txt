@@ -1,3 +1,2 @@
-streamlit>=1.44
-SpeechRecognition>=3.14
+streamlit>=1.67
 pytest>=8.0

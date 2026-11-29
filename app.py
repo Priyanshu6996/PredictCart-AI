@@ -1,11 +1,10 @@
 import csv
-import hashlib
 from dataclasses import asdict
 
 import streamlit as st
 
 from predictcart.agent import StreamingIntentAgent
-from predictcart.voice import VoiceTranscriptionError, transcribe_wav
+from predictcart.live_voice import live_voice_input
 
 st.set_page_config(page_title="PredictCart AI", page_icon="🛒", layout="wide")
 st.title("PredictCart AI")
@@ -20,33 +19,24 @@ catalogue = list(csv.DictReader((line.decode("utf-8-sig") for line in upload.get
 
 if "request_text" not in st.session_state:
     st.session_state.request_text = "black running shoes size 9 under 2000"
-if "voice_digest" not in st.session_state:
-    st.session_state.voice_digest = None
+if "live_transcript" not in st.session_state:
+    st.session_state.live_transcript = ""
 
 st.subheader("Shopper request")
-left, right = st.columns([2, 1])
-with left:
-    recording = st.audio_input("Record your request", sample_rate=16000)
-with right:
-    language = st.selectbox(
-        "Speech language",
-        options=("en-IN", "hi-IN"),
-        format_func=lambda code: "Indian English" if code == "en-IN" else "Hindi",
-    )
+language = st.selectbox(
+    "Speech language",
+    options=("en-IN", "hi-IN"),
+    format_func=lambda code: "Indian English" if code == "en-IN" else "Hindi",
+)
+voice_result = live_voice_input(language)
+speech = getattr(voice_result, "speech", None)
+if speech and speech.get("transcript"):
+    current_transcript = speech["transcript"].strip()
+    if current_transcript != st.session_state.live_transcript:
+        st.session_state.live_transcript = current_transcript
+        st.session_state.request_text = current_transcript
 
-if recording is not None:
-    audio_bytes = recording.getvalue()
-    digest = hashlib.sha256(audio_bytes).hexdigest()
-    if digest != st.session_state.voice_digest:
-        try:
-            with st.spinner("Transcribing your request..."):
-                st.session_state.request_text = transcribe_wav(audio_bytes, language)
-            st.session_state.voice_digest = digest
-            st.success(f'Transcript: "{st.session_state.request_text}"')
-        except VoiceTranscriptionError as exc:
-            st.error(str(exc))
-
-st.caption("Voice recordings are sent to Google Speech Recognition for transcription. You can type instead.")
+st.caption("Live voice uses the browser's speech recognition. Interim words immediately update the search below; typing remains available.")
 text = st.text_input("Type or edit the transcript", key="request_text")
 if text:
     agent = StreamingIntentAgent(catalogue)
