@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from .models import Filters
 
 _COLOURS = {"black": "black", "white": "white", "red": "red", "blue": "blue", "green": "green", "yellow": "yellow", "grey": "grey", "gray": "grey", "brown": "brown", "pink": "pink", "purple": "purple", "orange": "orange", "kaala": "black", "safed": "white", "neela": "blue"}
-_CATEGORY_ALIASES = {"shoe": "shoes", "shoes": "shoes", "sneaker": "shoes", "sneakers": "shoes", "running": "running shoes", "shirt": "shirt", "tshirt": "shirt", "t-shirt": "shirt", "jeans": "jeans", "phone": "phone", "mobile": "phone", "laptop": "laptop", "headphone": "headphones", "headphones": "headphones", "watch": "watch"}
+_CATEGORY_ALIASES = {"shoe": "shoes", "shoes": "shoes", "sneaker": "shoes", "sneakers": "shoes", "running": "running shoes", "rain": "running shoes", "shirt": "shirt", "tshirt": "shirt", "t-shirt": "shirt", "jeans": "jeans", "phone": "phone", "mobile": "phone", "laptop": "laptop", "headphone": "headphones", "headphones": "headphones", "watch": "watch"}
 _NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16, "twenty": 20, "hundred": 100, "thousand": 1000, "hazaar": 1000}
 
 
@@ -44,7 +44,10 @@ class IntentParser:
         self.brands = vocabulary(catalogue, "brand")
 
     def parse(self, text: str) -> tuple[Filters, int]:
-        tokens = re.findall(r"[\w.-]+|₹", normalise(text))
+        # Speech services commonly emit prices as "4,000". Remove only commas
+        # between digits so the amount remains one numeric token.
+        cleaned = re.sub(r"(?<=\d),(?=\d)", "", normalise(text))
+        tokens = re.findall(r"[\w.-]+|₹", cleaned)
         corrections = [i for i, token in enumerate(tokens) if token in {"no", "instead", "rather", "except", "sorry", "actually"}]
         colour = self._colours(tokens, corrections)
         brand = self._brand(tokens)
@@ -121,12 +124,15 @@ class IntentParser:
 
     @staticmethod
     def _budget(tokens: list[str]) -> float | None:
+        latest = None
         for index, token in enumerate(tokens):
             if token in {"under", "below", "within", "budget", "andar"}:
                 value = _number(tokens[index + 1 : index + 5])
                 if value is not None:
-                    return value
-        return None
+                    latest = value
+        # A later explicit budget replaces the earlier value, which is how
+        # spoken corrections such as "under 6000, no wait, under 4000" behave.
+        return latest
 
 
 def _is_negated(value: str, tokens: list[str]) -> bool:

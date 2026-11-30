@@ -70,3 +70,19 @@ def test_spoken_size_correction_replaces_previous_size():
     agent = StreamingIntentAgent(CATALOGUE)
     decision = agent.run("shoes size seven sorry eight under two thousand")
     assert decision.filters.size == "8"
+
+
+def test_later_comma_formatted_budget_replaces_earlier_budget():
+    decision = StreamingIntentAgent(CATALOGUE).run(
+        "black shoes under 6000 no wait I want the price range under 4,000"
+    )
+    assert decision.filters.max_price == 4000
+
+
+def test_rain_shoes_speech_error_maps_to_running_shoes():
+    catalogue = [
+        {"product_id": "r", "product_name": "Black Runner", "category": "running shoes", "colour": "black", "size": "8", "brand": "acme", "price": "3500"},
+    ]
+    decision = StreamingIntentAgent(catalogue).run("black rain shoes under four thousand")
+    assert decision.filters.category == "running shoes"
+    assert decision.product["id"] == "r"
