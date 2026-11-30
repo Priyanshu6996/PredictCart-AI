@@ -19,10 +19,19 @@ def vocabulary(catalogue: Iterable[dict[str, object]], field: str) -> set[str]:
 
 
 def _number(tokens: list[str]) -> float | None:
-    joined = " ".join(tokens).replace(",", "")
-    direct = re.search(r"(?:₹|rs\.?\s*)?(\d+(?:\.\d+)?)", joined)
-    if direct:
-        return float(direct.group(1))
+    cleaned = [token.strip(".,").lower() for token in tokens]
+    # Speech recognition often mixes digits and words: "4 thousand". Apply
+    # the following scale before returning the numeric token.
+    for index, token in enumerate(cleaned):
+        direct = re.fullmatch(r"\d+(?:\.\d+)?", token.replace(",", ""))
+        if direct:
+            value = float(direct.group(0))
+            next_token = cleaned[index + 1] if index + 1 < len(cleaned) else ""
+            if next_token in {"thousand", "hazaar"}:
+                return value * 1000
+            if next_token == "hundred":
+                return value * 100
+            return value
     values = [_NUMBER_WORDS[t] for t in tokens if t in _NUMBER_WORDS]
     if not values:
         return None

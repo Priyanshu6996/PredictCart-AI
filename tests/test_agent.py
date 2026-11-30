@@ -86,3 +86,13 @@ def test_rain_shoes_speech_error_maps_to_running_shoes():
     decision = StreamingIntentAgent(catalogue).run("black rain shoes under four thousand")
     assert decision.filters.category == "running shoes"
     assert decision.product["id"] == "r"
+
+
+def test_mixed_digit_and_spoken_scale_budget():
+    decision = StreamingIntentAgent(CATALOGUE).run("black shoes under 4 thousand")
+    assert decision.filters.max_price == 4000
+
+
+def test_decimal_digit_and_spoken_scale_budget():
+    decision = StreamingIntentAgent(CATALOGUE).run("black shoes under 4.5 thousand")
+    assert decision.filters.max_price == 4500
